@@ -9,6 +9,11 @@ admin orders, customers, dashboard, delivery areas and shop settings; WhatsApp c
 
 Before production: run all Supabase migrations, test end-to-end, create a client deployment, and verify the custom domain and HTTPS.
 
+## Latest database migrations
+
+Run all files in `supabase/migrations/` once, in numeric order. If an admin order update reports that
+`public.admin_update_order` cannot be found, run `supabase/migrations/004_admin_orders_repair.sql`.
+
 ## Run it
 
 ```
