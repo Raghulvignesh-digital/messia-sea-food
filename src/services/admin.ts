@@ -112,6 +112,9 @@ export interface AdminOrder {
   payment_status: "unpaid" | "pending_verification" | "paid" | "failed";
   status: "pending" | "confirmed" | "preparing" | "ready_for_dispatch" | "out_for_delivery" | "delivered" | "cancelled";
   admin_notes: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  location_accuracy_m: number | null;
   created_at: string;
   order_items: AdminOrderItem[];
   payments: AdminPayment[];

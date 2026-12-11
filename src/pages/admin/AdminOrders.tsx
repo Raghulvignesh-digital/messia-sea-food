@@ -144,6 +144,16 @@ export default function AdminOrders() {
                   <p className="mt-1">{order.address}{order.area_name ? `, ${order.area_name}` : ""}</p>
                   {order.landmark && <p className="text-mute">Landmark: {order.landmark}</p>}
                   {order.instructions && <p className="text-mute">Instructions: {order.instructions}</p>}
+                  {order.latitude != null && order.longitude != null && (
+                    <a
+                      href={`https://www.google.com/maps?q=${order.latitude},${order.longitude}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 inline-block font-bold text-ocean-700 hover:underline"
+                    >
+                      Open customer GPS pin
+                    </a>
+                  )}
                   <ul className="mt-3 space-y-1 border-t border-line pt-3">
                     {order.order_items.map((item) => (
                       <li key={item.id} className="flex justify-between gap-3">

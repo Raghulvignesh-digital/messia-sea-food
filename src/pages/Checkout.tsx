@@ -4,6 +4,7 @@ import { useCart } from "../context/CartContext";
 import { fetchDeliveryAreas, fetchUpiId, placeOrder, type DeliveryArea } from "../services/orders";
 import { formatINR } from "../utils/format";
 import { errorMessage } from "../utils/errors";
+import { MapPin, Navigation } from "lucide-react";
 
 const FREE_DELIVERY_ABOVE = 999;
 
@@ -35,6 +36,9 @@ export default function Checkout() {
   const [method, setMethod] = useState<"cod" | "upi">("cod");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [location, setLocation] = useState<{ latitude: number; longitude: number; accuracy: number } | null>(null);
+  const [locationStatus, setLocationStatus] = useState<string | null>(null);
+  const [capturingLocation, setCapturingLocation] = useState(false);
 
   useEffect(() => {
     fetchDeliveryAreas().then(setAreas).catch((e) => setLoadError(errorMessage(e)));
@@ -52,6 +56,33 @@ export default function Checkout() {
   const total = subtotal + delivery;
   const belowMin = !!area && subtotal < area.min_order;
   const hasUnavailable = lines.some((l) => l.unavailable);
+
+  function captureLocation() {
+    if (!navigator.geolocation) {
+      setLocationStatus("GPS is not supported by this browser.");
+      return;
+    }
+    setCapturingLocation(true);
+    setLocationStatus(null);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocation({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+        });
+        setLocationStatus("Current location captured.");
+        setCapturingLocation(false);
+      },
+      (failure) => {
+        setLocationStatus(failure.code === 1
+          ? "Location permission was denied. Enable it in browser settings."
+          : "Could not get your location. Try again.");
+        setCapturingLocation(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
+    );
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -76,6 +107,9 @@ export default function Checkout() {
         instructions: form.instructions.trim() || undefined,
         payment_method: method,
         upi_reference: method === "upi" ? form.upi_reference.trim() : undefined,
+        latitude: location?.latitude,
+        longitude: location?.longitude,
+        location_accuracy_m: location?.accuracy,
         items: lines.map((l) => ({ slug: l.slug, qty_kg: l.qtyKg, cleaning: l.cleaning })),
       });
       lines.forEach((l) => remove(l.productId, l.cleaning));
@@ -123,6 +157,28 @@ export default function Checkout() {
               Delivery {formatINR(area.delivery_charge)} · Minimum order {formatINR(area.min_order)} · {area.delivery_window}
             </p>
           )}
+          <div className="rounded-lg border border-line p-3">
+            <button
+              type="button"
+              onClick={captureLocation}
+              disabled={capturingLocation}
+              className="inline-flex items-center gap-2 rounded-full bg-fresh-600 px-4 py-2 text-sm font-bold text-white disabled:bg-slate-300"
+            >
+              {location ? <Navigation size={16} aria-hidden /> : <MapPin size={16} aria-hidden />}
+              {capturingLocation ? "Getting location…" : location ? "Update current location" : "Use my current location"}
+            </button>
+            {locationStatus && <p className="mt-2 text-sm text-mute">{locationStatus}</p>}
+            {location && (
+              <a
+                href={`https://www.google.com/maps?q=${location.latitude},${location.longitude}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 block text-sm font-bold text-ocean-700 hover:underline"
+              >
+                View captured pin on Google Maps
+              </a>
+            )}
+          </div>
           <label className="block text-sm font-bold">Address
             <textarea className={input} rows={3} value={form.address} onChange={set("address")} required />
           </label>

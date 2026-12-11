@@ -17,6 +17,9 @@ export interface PlaceOrderInput {
   instructions?: string;
   payment_method: "cod" | "upi";
   upi_reference?: string;
+  latitude?: number;
+  longitude?: number;
+  location_accuracy_m?: number;
   items: OrderItemInput[];
 }
 
