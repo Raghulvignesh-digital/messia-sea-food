@@ -48,7 +48,6 @@ export default function Home() {
               <h2 className="flex items-center gap-2 text-lg font-bold text-ocean-900">
                 <Waves size={20} className="text-ocean-600" aria-hidden /> Today's catch board
               </h2>
-              {products.some((p) => p.isDemo) && <span className="text-xs text-mute">Demo data</span>}
             </div>
             <ul className="mt-3 divide-y divide-line">
               {products.slice(0, 6).map((p) => (

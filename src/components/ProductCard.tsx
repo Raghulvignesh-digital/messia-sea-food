@@ -24,7 +24,6 @@ export default function ProductCard({ product }: { product: Product }) {
           <p className="text-lg font-bold text-ocean-700">
             {formatINR(product.pricePerKg)}<span className="text-sm font-semibold text-mute"> / kg</span>
           </p>
-          {product.isDemo && <span className="text-xs text-mute">Demo price</span>}
         </div>
       </div>
     </Link>

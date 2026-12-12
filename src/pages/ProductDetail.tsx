@@ -48,7 +48,6 @@ export default function ProductDetail() {
           {product.tamilName && <p className="text-mute">{product.tamilName}</p>}
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <AvailabilityBadge status={product.availability} />
-            {product.isDemo && <span className="text-xs text-mute">Demo price and availability</span>}
           </div>
           <p className="mt-4 text-3xl font-bold text-ocean-700">
             {formatINR(product.pricePerKg)}<span className="text-base font-semibold text-mute"> / kg</span>

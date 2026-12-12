@@ -40,11 +40,6 @@ export default function Shop() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
       <h1 className="text-3xl font-bold text-ocean-900">Fresh seafood</h1>
-      {products.some((p) => p.isDemo) && (
-        <p className="mt-1 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          Sample catalogue: prices and availability are demo values until the shop owner sets real ones.
-        </p>
-      )}
       <CatalogStatus />
 
       <div className="mt-5 flex gap-2 overflow-x-auto pb-2" role="group" aria-label="Categories">
