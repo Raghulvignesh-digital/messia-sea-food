@@ -4,7 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import Logo from "../components/Logo";
 
 const link = ({ isActive }: { isActive: boolean }) =>
-  `rounded-lg px-3 py-2 text-sm font-bold ${isActive ? "bg-ocean-700 text-white" : "text-ocean-700 hover:bg-ocean-50"}`;
+  `shrink-0 whitespace-nowrap rounded-lg px-2.5 py-2 text-xs font-bold sm:px-3 sm:text-sm ${isActive ? "bg-ocean-700 text-white" : "text-ocean-700 hover:bg-ocean-50"}`;
 
 export default function AdminLayout() {
   const { session, isAdmin, loading, signOut } = useAuth();
@@ -26,10 +26,15 @@ export default function AdminLayout() {
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-line bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
-          <Logo />
-          <span className="rounded-full bg-fresh-50 px-2 py-1 text-xs font-bold text-fresh-700">Admin</span>
-          <nav className="ml-2 flex gap-1" aria-label="Admin">
+        <div className="mx-auto max-w-6xl px-3 py-3">
+          <div className="flex items-center gap-2">
+            <Logo />
+            <span className="rounded-full bg-fresh-50 px-2 py-1 text-xs font-bold text-fresh-700">Admin</span>
+            <button type="button" onClick={() => void signOut()} className="ml-auto inline-flex items-center gap-1 text-sm font-bold text-mute hover:text-ocean-700">
+              <LogOut size={16} aria-hidden /> <span className="hidden sm:inline">Sign out</span>
+            </button>
+          </div>
+          <nav className="-mx-3 mt-3 flex gap-1 overflow-x-auto px-3 pb-1" aria-label="Admin">
             <NavLink to="/admin/dashboard" className={link}>Dashboard</NavLink>
             <NavLink to="/admin/orders" className={link}>Orders</NavLink>
             <NavLink to="/admin/customers" className={link}>Customers</NavLink>
@@ -37,9 +42,6 @@ export default function AdminLayout() {
             <NavLink to="/admin/products" className={link}>Products</NavLink>
             <NavLink to="/admin/categories" className={link}>Categories</NavLink>
           </nav>
-          <button type="button" onClick={() => void signOut()} className="ml-auto inline-flex items-center gap-1 text-sm font-bold text-mute hover:text-ocean-700">
-            <LogOut size={16} aria-hidden /> Sign out
-          </button>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6"><Outlet /></main>
