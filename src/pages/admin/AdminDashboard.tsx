@@ -14,11 +14,26 @@ const istDate = (value: string) =>
     day: "2-digit",
   }).format(new Date(value));
 
+const toDateKey = (date: Date) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+
+type Period = "today" | "7days" | "month" | "year" | "custom";
+
 export default function AdminDashboard() {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [period, setPeriod] = useState<Period>("7days");
+  const [selectedYear, setSelectedYear] = useState(String(new Date().getFullYear()));
+  const [selectedMonth, setSelectedMonth] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -41,48 +56,101 @@ export default function AdminDashboard() {
   }, [load]);
 
   const report = useMemo(() => {
-    const today = istDate(new Date().toISOString());
-    const todayOrders = orders.filter((order) => istDate(order.created_at) === today);
-    const activeOrders = orders.filter((order) => order.status !== "cancelled");
-    const revenue = activeOrders
+    const today = toDateKey(new Date());
+    let start = today;
+    let end = today;
+
+    if (period === "7days") {
+      const date = new Date();
+      date.setDate(date.getDate() - 6);
+      start = toDateKey(date);
+    } else if (period === "month") {
+      start = `${today.slice(0, 7)}-01`;
+      end = today;
+    } else if (period === "year") {
+      start = `${selectedYear}-01-01`;
+      end = `${selectedYear}-12-31`;
+    } else if (period === "custom") {
+      start = fromDate || today;
+      end = toDate || fromDate || today;
+    }
+
+    if (selectedMonth && period === "month") {
+      start = `${selectedMonth}-01`;
+      const [year, month] = selectedMonth.split("-").map(Number);
+      const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      end = `${selectedMonth}-${String(lastDay).padStart(2, "0")}`;
+    }
+
+    if (start > end) [start, end] = [end, start];
+
+    const rangeOrders = orders.filter((order) => {
+      const key = istDate(order.created_at);
+      return key >= start && key <= end;
+    });
+    const revenue = rangeOrders
+      .filter((order) => order.status !== "cancelled")
       .filter((order) => order.status === "delivered" || order.payment_status === "paid")
       .reduce((sum, order) => sum + Number(order.total), 0);
-    const pendingOrders = orders.filter((order) =>
+    const pendingOrders = rangeOrders.filter((order) =>
       ["pending", "confirmed", "preparing", "ready_for_dispatch", "out_for_delivery"].includes(order.status),
     ).length;
-    const pendingUpi = orders.filter((order) => order.payment_status === "pending_verification").length;
-    const delivered = orders.filter((order) => order.status === "delivered").length;
-    const cancelled = orders.filter((order) => order.status === "cancelled").length;
+    const pendingUpi = rangeOrders.filter((order) => order.payment_status === "pending_verification").length;
+    const delivered = rangeOrders.filter((order) => order.status === "delivered").length;
+    const cancelled = rangeOrders.filter((order) => order.status === "cancelled").length;
     const lowStock = products.filter((product) => product.isActive && product.stockKg <= product.lowStockKg);
 
-    const daily = Array.from({ length: 7 }, (_, index) => {
-      const date = new Date();
-      date.setDate(date.getDate() - (6 - index));
-      const key = istDate(date.toISOString());
-      const dayOrders = orders.filter((order) =>
-        istDate(order.created_at) === key && order.status !== "cancelled",
-      );
-      return {
-        key,
-        label: new Intl.DateTimeFormat("en-IN", { weekday: "short", timeZone: "Asia/Kolkata" }).format(date),
-        orders: dayOrders.length,
-        revenue: dayOrders.reduce((sum, order) => sum + Number(order.total), 0),
-      };
-    });
+    const chart = [];
+    if (period === "year") {
+      for (let month = 1; month <= 12; month++) {
+        const prefix = `${selectedYear}-${String(month).padStart(2, "0")}`;
+        const monthOrders = rangeOrders.filter((order) => istDate(order.created_at).startsWith(prefix));
+        chart.push({
+          key: prefix,
+          label: new Intl.DateTimeFormat("en-IN", { month: "short", timeZone: "Asia/Kolkata" }).format(
+            new Date(Date.UTC(Number(selectedYear), month - 1, 1)),
+          ),
+          orders: monthOrders.length,
+          revenue: monthOrders.reduce((sum, order) => sum + Number(order.total), 0),
+        });
+      }
+    } else {
+      const startDate = new Date(`${start}T12:00:00Z`);
+      const endDate = new Date(`${end}T12:00:00Z`);
+      const days = Math.min(62, Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / 86400000) + 1));
+      for (let index = 0; index < days; index++) {
+        const date = new Date(startDate);
+        date.setUTCDate(startDate.getUTCDate() + index);
+        const key = toDateKey(date);
+        const dayOrders = rangeOrders.filter((order) => istDate(order.created_at) === key);
+        chart.push({
+          key,
+          label: new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", timeZone: "Asia/Kolkata" }).format(date),
+          orders: dayOrders.length,
+          revenue: dayOrders.reduce((sum, order) => sum + Number(order.total), 0),
+        });
+      }
+    }
 
     return {
-      today: todayOrders,
+      rangeOrders,
+      start,
+      end,
       revenue,
       pendingOrders,
       pendingUpi,
       delivered,
       cancelled,
       lowStock,
-      daily,
+      chart,
     };
-  }, [orders, products]);
+  }, [orders, products, period, selectedYear, selectedMonth, fromDate, toDate]);
 
-  const maxOrders = Math.max(1, ...report.daily.map((day) => day.orders));
+  const maxOrders = Math.max(1, ...report.chart.map((day) => day.orders));
+  const availableYears = Array.from(new Set([
+    ...orders.map((order) => istDate(order.created_at).slice(0, 4)),
+    String(new Date().getFullYear()),
+  ])).sort((a, b) => b.localeCompare(a));
 
   return (
     <div>
@@ -91,13 +159,68 @@ export default function AdminDashboard() {
         <button type="button" onClick={() => void load()} className="rounded-full border border-line px-4 py-2 text-sm font-bold">Refresh</button>
       </div>
 
+      <div className="mt-4 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-white p-3">
+        <label className="text-sm font-bold">
+          Period
+          <select
+            value={period}
+            onChange={(event) => setPeriod(event.target.value as Period)}
+            className="mt-1 block rounded-lg border border-line px-3 py-2"
+          >
+            <option value="today">Today</option>
+            <option value="7days">Last 7 days</option>
+            <option value="month">Month</option>
+            <option value="year">Year</option>
+            <option value="custom">Custom date range</option>
+          </select>
+        </label>
+        {period === "month" && (
+          <label className="text-sm font-bold">
+            Month
+            <input
+              type="month"
+              value={selectedMonth}
+              onChange={(event) => setSelectedMonth(event.target.value)}
+              className="mt-1 block rounded-lg border border-line px-3 py-2"
+            />
+          </label>
+        )}
+        {period === "year" && (
+          <label className="text-sm font-bold">
+            Year
+            <select
+              value={selectedYear}
+              onChange={(event) => setSelectedYear(event.target.value)}
+              className="mt-1 block rounded-lg border border-line px-3 py-2"
+            >
+              {availableYears.map((year) => <option key={year} value={year}>{year}</option>)}
+            </select>
+          </label>
+        )}
+        {period === "custom" && (
+          <>
+            <label className="text-sm font-bold">
+              From
+              <input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} className="mt-1 block rounded-lg border border-line px-3 py-2" />
+            </label>
+            <label className="text-sm font-bold">
+              To
+              <input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} className="mt-1 block rounded-lg border border-line px-3 py-2" />
+            </label>
+          </>
+        )}
+        <p className="pb-2 text-xs text-mute">
+          {report.start} to {report.end}
+        </p>
+      </div>
+
       {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
       {loading && <p className="mt-4 text-mute">Loading dashboard…</p>}
 
       {!loading && (
         <>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Metric label="Today's orders" value={String(report.today.length)} />
+            <Metric label="Orders in range" value={String(report.rangeOrders.length)} />
             <Metric label="Confirmed revenue" value={formatINR(report.revenue)} />
             <Metric label="Pending orders" value={String(report.pendingOrders)} accent />
             <Metric label="UPI to verify" value={String(report.pendingUpi)} accent />
@@ -105,9 +228,9 @@ export default function AdminDashboard() {
 
           <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_340px]">
             <section className="rounded-2xl border border-line bg-white p-4">
-              <h2 className="font-bold text-ocean-900">Last 7 days</h2>
+              <h2 className="font-bold text-ocean-900">Orders chart</h2>
               <div className="mt-5 flex h-52 items-end gap-3">
-                {report.daily.map((day) => (
+                {report.chart.map((day) => (
                   <div key={day.key} className="flex h-full flex-1 flex-col justify-end text-center">
                     <span className="mb-1 text-xs font-bold">{day.orders}</span>
                     <div
