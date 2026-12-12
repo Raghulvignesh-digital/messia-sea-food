@@ -145,14 +145,23 @@ export default function AdminOrders() {
                   {order.landmark && <p className="text-mute">Landmark: {order.landmark}</p>}
                   {order.instructions && <p className="text-mute">Instructions: {order.instructions}</p>}
                   {order.latitude != null && order.longitude != null && (
-                    <a
-                      href={`https://www.google.com/maps?q=${order.latitude},${order.longitude}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-2 inline-block font-bold text-ocean-700 hover:underline"
-                    >
-                      Open customer GPS pin
-                    </a>
+                    <div className="mt-3 rounded-lg border border-ocean-100 bg-ocean-50 p-3">
+                      <p className="font-bold text-ocean-900">Customer GPS location</p>
+                      <p className="mt-1 text-xs text-mute">
+                        {order.latitude.toFixed(6)}, {order.longitude.toFixed(6)}
+                        {order.location_accuracy_m != null
+                          ? ` · accuracy ${Math.round(order.location_accuracy_m)} m`
+                          : ""}
+                      </p>
+                      <a
+                        href={`https://www.google.com/maps?q=${order.latitude},${order.longitude}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-2 inline-block rounded-full bg-ocean-700 px-4 py-2 text-sm font-bold text-white"
+                      >
+                        Open in Google Maps
+                      </a>
+                    </div>
                   )}
                   <ul className="mt-3 space-y-1 border-t border-line pt-3">
                     {order.order_items.map((item) => (
